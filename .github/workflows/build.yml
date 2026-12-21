@@ -1,0 +1,68 @@
+name: Build AEC MCP 1-Click Installer
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Tai ma nguon
+        uses: actions/checkout@v4
+
+      - name: Cai dat Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Cai dat thu vien dong goi (PySide6 + PyInstaller)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-build.txt
+
+      - name: Kiem tra cu phap ma nguon Python
+        run: |
+          python -m compileall -q main.py core ui mcp_servers
+
+      - name: Dong goi thanh file AEC-MCP-1Click-Installer.exe
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed `
+            --name "AEC-MCP-1Click-Installer" `
+            --add-data "mcp_servers;mcp_servers" `
+            --exclude-module fastmcp `
+            --exclude-module win32com `
+            --exclude-module pythoncom `
+            main.py
+
+      - name: Kiem tra file dau ra
+        run: |
+          if (!(Test-Path "dist/AEC-MCP-1Click-Installer.exe")) {
+            throw "Khong tim thay file dist/AEC-MCP-1Click-Installer.exe"
+          }
+          Get-Item "dist/AEC-MCP-1Click-Installer.exe" | Select-Object Name, Length
+
+      - name: Tai len Artifact de tai ve ngay (Tab Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: AEC-MCP-1Click-Installer-Windows
+          path: dist/AEC-MCP-1Click-Installer.exe
+          if-no-files-found: error
+
+      - name: Phat hanh len GitHub Releases (khi day tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/AEC-MCP-1Click-Installer.exe
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
