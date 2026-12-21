@@ -1,4 +1,4 @@
-"""Quét Windows Registry, Program Files và tiện ích VS Code để nhận diện phần mềm."""
+"""Quét Windows Registry, Program Files, CLI và tiện ích VS Code để nhận diện phần mềm."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ class DetectedApp:
     name: str
     version: str = ""
     install_location: str = ""
-    source: str = "registry"  # "registry" | "filesystem" | "extension"
+    source: str = "registry"  # "registry" | "filesystem" | "extension" | "cli"
 
 
 @dataclass
@@ -225,13 +225,20 @@ def _dedupe_apps(apps: list[DetectedApp]) -> list[DetectedApp]:
     return deduped
 
 
-def _resolve_client_config_path(spec: AIClientSpec) -> Path:
+def resolve_client_config_path(spec: AIClientSpec) -> Path:
     """Xác định đường dẫn file cấu hình thực tế của AI Client."""
     primary = expand_win_path(spec.config_rel_path)
-    if spec.fallback_config_rel_path:
-        fallback = expand_win_path(spec.fallback_config_rel_path)
+    if not spec.fallback_config_rel_path:
+        return primary
+    fallback = expand_win_path(spec.fallback_config_rel_path)
+    if spec.prefer_fallback:
         if fallback.exists() or fallback.parent.exists():
             return fallback
+        return primary
+    if primary.exists():
+        return primary
+    if fallback.exists() or fallback.parent.exists():
+        return fallback
     return primary
 
 
@@ -271,7 +278,15 @@ def run_system_scan(python_path: str | None) -> ScanReport:
                 hint_path = str(p)
                 break
 
-        cfg_path = _resolve_client_config_path(spec)
+        cli_path = shutil.which(spec.cli_command) if spec.cli_command else None
+        cfg_hint_path = ""
+        for ch in spec.config_hints:
+            cp = expand_win_path(ch)
+            if cp.exists():
+                cfg_hint_path = str(cp)
+                break
+
+        cfg_path = resolve_client_config_path(spec)
         if spec.vscode_extension_id:
             ext_installed = spec.vscode_extension_id.lower() in vscode_exts
             is_installed = vscode_exists and ext_installed
@@ -288,9 +303,20 @@ def run_system_scan(python_path: str | None) -> ScanReport:
                 note=spec.setup_note,
             )
         else:
-            installed = bool(matches) or bool(hint_path)
-            version_text = matches[0].version if matches else ""
-            location_text = matches[0].install_location if matches and matches[0].install_location else hint_path
+            installed = bool(matches) or bool(hint_path) or bool(cli_path) or bool(cfg_hint_path)
+            if matches and matches[0].version:
+                version_text = matches[0].version
+            elif cli_path:
+                version_text = "CLI sẵn sàng"
+            elif cfg_hint_path:
+                version_text = "Đã phát hiện thư mục cấu hình"
+            else:
+                version_text = ""
+            location_text = (
+                matches[0].install_location
+                if matches and matches[0].install_location
+                else (hint_path or cli_path or cfg_hint_path)
+            )
             client_results[spec.id] = ClientScanResult(
                 spec=spec,
                 installed=installed,

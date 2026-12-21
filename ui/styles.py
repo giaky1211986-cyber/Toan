@@ -222,3 +222,81 @@ QFrame#footerBar {
     border-top: 1px solid #DCE4F0;
 }
 """
+
+MAIN_STYLESHEET += """
+QFrame#heroCard {
+    background-color: #EEF2FF;
+    border: 1px solid #C7D2FE;
+    border-radius: 10px;
+}
+
+QLabel#heroTitle {
+    color: #0F172A;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+QLabel#numBadge {
+    background-color: #EFF6FF;
+    color: #1D4ED8;
+    border: 1px solid #BFDBFE;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 11px;
+}
+
+QPushButton#outlineBtn {
+    background-color: #FFFFFF;
+    color: #1E3A8A;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+QPushButton#outlineBtn:hover {
+    background-color: #EFF6FF;
+    border-color: #60A5FA;
+}
+
+QPushButton#supportZaloBtn {
+    background-color: #067647;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-weight: 700;
+}
+QPushButton#supportZaloBtn:hover { background-color: #05603A; }
+
+QPushButton#supportGithubBtn {
+    background-color: #B42318;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-weight: 700;
+}
+QPushButton#supportGithubBtn:hover { background-color: #912018; }
+
+QPushButton#supportReleaseBtn {
+    background-color: #026AA2;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-weight: 700;
+}
+QPushButton#supportReleaseBtn:hover { background-color: #065986; }
+
+QPushButton#supportCopyBtn {
+    background-color: #0F172A;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-weight: 700;
+}
+QPushButton#supportCopyBtn:hover { background-color: #334155; }
+"""

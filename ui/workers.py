@@ -1,4 +1,4 @@
-"""Các QThread Worker để chạy quét máy, cài đặt winget và triển khai 1-Click không treo GUI."""
+"""Các QThread Worker để chạy quét máy, cài đặt winget/pip và triển khai 1-Click không treo GUI."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from core.scanner import run_system_scan
 
 
 class ScanWorker(QThread):
-    """Chạy quét Registry / Program Files ở luồng nền."""
+    """Chạy quét Registry / Program Files / CLI ở luồng nền."""
 
     finished_scan = Signal(object)
 
@@ -30,7 +30,7 @@ class ScanWorker(QThread):
 
 
 class SingleInstallWorker(QThread):
-    """Cài đặt một phần mềm hoặc extension đơn lẻ ở Tab 2A / Tab 2B."""
+    """Cài đặt một phần mềm, gói Python (QwenPaw) hoặc extension đơn lẻ ở Bước 1 / Bước 2."""
 
     log_signal = Signal(str)
     finished_install = Signal(str, object)
@@ -42,6 +42,7 @@ class SingleInstallWorker(QThread):
         winget_id: str | None = None,
         vscode_extension_id: str | None = None,
         install_vscode_first: bool = False,
+        python_package: str | None = None,
     ) -> None:
         super().__init__()
         self.task_id = task_id
@@ -49,12 +50,41 @@ class SingleInstallWorker(QThread):
         self.winget_id = winget_id
         self.vscode_extension_id = vscode_extension_id
         self.install_vscode_first = install_vscode_first
+        self.python_package = python_package
         self._cancel_event = threading.Event()
 
     def cancel(self) -> None:
         self._cancel_event.set()
 
     def run(self) -> None:
+        if self.python_package:
+            python_exe = find_python_executable()
+            if not python_exe:
+                self.finished_install.emit(
+                    self.task_id,
+                    InstallResult(
+                        success=False,
+                        message=(
+                            f"Chưa tìm thấy Python trên máy để cài {self.display_name}. "
+                            "Hãy cài Python 3.11–3.13 trước (hoặc bấm nút 'Tải và mở bộ cài')."
+                        ),
+                    ),
+                )
+                return
+            res = install_python_packages(
+                python_exe,
+                [self.python_package],
+                self.log_signal.emit,
+                self._cancel_event.is_set,
+            )
+            if res.success:
+                res.message = (
+                    f"Đã cài gói Python '{self.python_package}'. "
+                    "Mở PowerShell chạy 'qwenpaw init --defaults' rồi 'qwenpaw app' để khởi động."
+                )
+            self.finished_install.emit(self.task_id, res)
+            return
+
         if self.install_vscode_first and self.winget_id:
             vs_res = install_winget_package(
                 self.winget_id,

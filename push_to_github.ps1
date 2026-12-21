@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)]
     [string]$RepoUrl,
-    [string]$Tag = "v1.2.0"
+    [string]$Tag = "v1.3.0"
 )
 
 $ErrorActionPreference = "Stop"

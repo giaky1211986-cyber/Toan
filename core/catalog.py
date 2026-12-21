@@ -1,12 +1,20 @@
-"""Danh mục phần mềm AI Client, nhóm phần mềm AEC, MCP Server và Prompt mẫu."""
+"""Danh mục thông tin hỗ trợ, 10 AI Client, nhóm phần mềm AEC/Office, MCP Server và Prompt mẫu."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
 
-APP_NAME = "AEC MCP 1-Click Installer"
-APP_VERSION = "1.2.0"
+APP_NAME = "Cài đặt 1 Click AI MCP"
+APP_SHORT_NAME = "AEC MCP 1-Click Installer"
+APP_VERSION = "1.3.0"
+APP_RELEASE_DATE = "21/12/2026"
+
+SUPPORT_NAME = "LÊ NGUYỄN KHÁNH TOÀN"
+SUPPORT_ZALO = "0902822878"
+SUPPORT_ZALO_URL = "https://zalo.me/0902822878"
+SUPPORT_GITHUB_URL = "https://github.com/giaky1211986-cyber/Toan"
+SUPPORT_RELEASES_URL = "https://github.com/giaky1211986-cyber/Toan/releases"
 
 
 @dataclass(frozen=True)
@@ -20,15 +28,22 @@ class AIClientSpec:
     vscode_extension_id: str | None
     registry_keywords: tuple[str, ...]
     program_hints: tuple[str, ...]
-    config_mode: str  # "json_merge" | "export_only"
+    config_mode: str  # "json_merge" | "toml_merge" | "yaml_merge" | "export_only"
     config_rel_path: str  # Dùng %APPDATA% hoặc %USERPROFILE%
     fallback_config_rel_path: str | None = None
+    prefer_fallback: bool = False
     setup_note: str = ""
+    group: str = "extra"  # "featured" (6 AI theo mẫu) | "extra" (bổ sung)
+    download_url: str = ""
+    download_button_label: str = "Mở trang tải"
+    pypi_package: str | None = None
+    cli_command: str | None = None
+    config_hints: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
 class AECGroupSpec:
-    """Nhóm phần mềm chuyên ngành AEC kèm gợi ý mã nguồn mở thay thế."""
+    """Nhóm phần mềm chuyên ngành AEC / Văn phòng kèm gợi ý mã nguồn mở thay thế."""
 
     id: str
     title: str
@@ -69,7 +84,9 @@ class SamplePrompt:
     prompt_text: str
 
 
+# 6 AI chính theo mẫu giao diện mới + 4 AI bổ sung từ các phiên bản trước (tổng 10 AI)
 AI_CLIENTS: tuple[AIClientSpec, ...] = (
+    # ---- 6 AI NỔI BẬT (THEO MẪU) ----
     AIClientSpec(
         id="claude_desktop",
         name="Claude Desktop",
@@ -77,11 +94,124 @@ AI_CLIENTS: tuple[AIClientSpec, ...] = (
         winget_id="Anthropic.Claude",
         vscode_extension_id=None,
         registry_keywords=("claude",),
-        program_hints=(r"%LOCALAPPDATA%\Programs\Claude\Claude.exe", r"%LOCALAPPDATA%\AnthropicClaude\claude.exe"),
+        program_hints=(
+            r"%LOCALAPPDATA%\Programs\Claude\Claude.exe",
+            r"%LOCALAPPDATA%\AnthropicClaude\claude.exe",
+        ),
         config_mode="json_merge",
         config_rel_path=r"%APPDATA%\Claude\claude_desktop_config.json",
         setup_note="Khởi động lại hoàn toàn Claude Desktop (thoát cả dưới khay hệ thống) sau khi cấu hình.",
+        group="featured",
+        download_url="https://claude.com/download",
+        download_button_label="Mở trang tải",
     ),
+    AIClientSpec(
+        id="antigravity",
+        name="Antigravity",
+        short_desc="Ứng dụng / IDE AI của Google (Antigravity), cấu hình MCP tại ~/.gemini/config/mcp_config.json.",
+        winget_id=None,
+        vscode_extension_id=None,
+        registry_keywords=("antigravity",),
+        program_hints=(
+            r"%LOCALAPPDATA%\Programs\Antigravity\Antigravity.exe",
+            r"%LOCALAPPDATA%\Antigravity\Antigravity.exe",
+        ),
+        config_mode="json_merge",
+        config_rel_path=r"%USERPROFILE%\.gemini\config\mcp_config.json",
+        fallback_config_rel_path=r"%USERPROFILE%\.gemini\antigravity\mcp_config.json",
+        prefer_fallback=False,
+        setup_note="Mở Antigravity → Plugins → Installed → MCP Servers (hoặc /mcp trong Antigravity CLI) để kiểm tra.",
+        group="featured",
+        download_url="https://antigravity.google/download/",
+        download_button_label="Mở trang tải",
+        cli_command="agy",
+        config_hints=(
+            r"%USERPROFILE%\.gemini\config\mcp_config.json",
+            r"%USERPROFILE%\.gemini\antigravity",
+        ),
+    ),
+    AIClientSpec(
+        id="qwenpaw",
+        name="QwenPaw",
+        short_desc="Trợ lý AI cá nhân mã nguồn mở (AgentScope/Qwen), cài bằng bộ cài Windows hoặc pip install qwenpaw.",
+        winget_id=None,
+        vscode_extension_id=None,
+        registry_keywords=("qwenpaw",),
+        program_hints=(
+            r"%LOCALAPPDATA%\Programs\QwenPaw\QwenPaw.exe",
+            r"%LOCALAPPDATA%\QwenPaw\QwenPaw.exe",
+            r"%USERPROFILE%\.qwenpaw\bin\qwenpaw.exe",
+        ),
+        config_mode="export_only",
+        config_rel_path=r"%USERPROFILE%\.aec-mcp\qwenpaw_mcp_import.json",
+        setup_note=(
+            "Yêu cầu Python 3.11–3.13 nếu cài bằng pip. Chạy 'qwenpaw init --defaults' rồi 'qwenpaw app', "
+            "mở http://127.0.0.1:8088/ để khai báo MCP từ file JSON đã xuất (tránh ghi đè cấu trúc YAML/JSON nội bộ)."
+        ),
+        group="featured",
+        download_url="https://github.com/agentscope-ai/QwenPaw/releases",
+        download_button_label="Tải và mở bộ cài",
+        pypi_package="qwenpaw",
+        cli_command="qwenpaw",
+        config_hints=(r"%USERPROFILE%\.qwenpaw",),
+    ),
+    AIClientSpec(
+        id="codex",
+        name="Codex",
+        short_desc="OpenAI Codex (ChatGPT Desktop / CLI / IDE), lưu cấu hình MCP tại ~/.codex/config.toml.",
+        winget_id=None,
+        vscode_extension_id=None,
+        registry_keywords=("openai codex", "codex"),
+        program_hints=(
+            r"%LOCALAPPDATA%\OpenAI\Codex\Codex.exe",
+            r"%LOCALAPPDATA%\Programs\Codex\Codex.exe",
+        ),
+        config_mode="toml_merge",
+        config_rel_path=r"%USERPROFILE%\.codex\config.toml",
+        setup_note="Ghi tự động vào mục [mcp_servers.*] của ~/.codex/config.toml (dùng chung cho Codex CLI, Desktop và IDE). Gõ /mcp để kiểm tra.",
+        group="featured",
+        download_url="https://openai.com/codex/",
+        download_button_label="Mở trang tải",
+        cli_command="codex",
+        config_hints=(r"%USERPROFILE%\.codex",),
+    ),
+    AIClientSpec(
+        id="hermes",
+        name="Hermes",
+        short_desc="Hermes Agent (Nous Research), hỗ trợ MCP qua ~/.hermes/config.yaml (mục mcp_servers).",
+        winget_id=None,
+        vscode_extension_id=None,
+        registry_keywords=("hermes agent", "hermes desktop", "hermes"),
+        program_hints=(
+            r"%LOCALAPPDATA%\hermes\hermes.exe",
+            r"%LOCALAPPDATA%\Programs\Hermes\Hermes.exe",
+            r"%LOCALAPPDATA%\Programs\Hermes Desktop\Hermes.exe",
+        ),
+        config_mode="yaml_merge",
+        config_rel_path=r"%USERPROFILE%\.hermes\config.yaml",
+        setup_note="Ghi tự động vào mục mcp_servers trong ~/.hermes/config.yaml. Dùng lệnh /reload-mcp hoặc khởi động lại Hermes để nhận cấu hình.",
+        group="featured",
+        download_url="https://github.com/NousResearch/hermes-agent",
+        download_button_label="Mở trang tải",
+        cli_command="hermes",
+        config_hints=(r"%USERPROFILE%\.hermes",),
+    ),
+    AIClientSpec(
+        id="cline",
+        name="Cline",
+        short_desc="Tiện ích mở rộng AI coding agent trên VS Code (saoudrizwan.claude-dev), hỗ trợ MCP miễn phí với các mô hình Free.",
+        winget_id="Microsoft.VisualStudioCode",
+        vscode_extension_id="saoudrizwan.claude-dev",
+        registry_keywords=("visual studio code",),
+        program_hints=(r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe",),
+        config_mode="json_merge",
+        config_rel_path=r"%APPDATA%\Code\User\globalStorage\saoudrizwan.claude-dev\settings\cline_mcp_settings.json",
+        setup_note="Cần cài VS Code và extension saoudrizwan.claude-dev. Mở panel Cline → MCP Servers để kiểm tra.",
+        group="featured",
+        download_url="https://cline.bot/",
+        download_button_label="Mở trang tải",
+    ),
+    # ---- 4 AI BỔ SUNG (GIỮ LẠI TỪ v1.2.0) ----
     AIClientSpec(
         id="cursor",
         name="Cursor IDE",
@@ -93,6 +223,7 @@ AI_CLIENTS: tuple[AIClientSpec, ...] = (
         config_mode="json_merge",
         config_rel_path=r"%USERPROFILE%\.cursor\mcp.json",
         setup_note="Mở Cursor → Settings → Tools & MCP để kiểm tra trạng thái kết nối màu xanh.",
+        group="extra",
     ),
     AIClientSpec(
         id="windsurf",
@@ -105,19 +236,9 @@ AI_CLIENTS: tuple[AIClientSpec, ...] = (
         config_mode="json_merge",
         config_rel_path=r"%USERPROFILE%\.codeium\windsurf\mcp_config.json",
         fallback_config_rel_path=r"%APPDATA%\devin\mcp_config.json",
+        prefer_fallback=True,
         setup_note="Bản Windsurf/Devin Desktop mới ưu tiên %APPDATA%\\devin\\mcp_config.json nếu thư mục này tồn tại.",
-    ),
-    AIClientSpec(
-        id="cline",
-        name="Cline (VS Code)",
-        short_desc="Tiện ích mở rộng AI coding agent trên VS Code có hỗ trợ MCP đầy đủ.",
-        winget_id="Microsoft.VisualStudioCode",
-        vscode_extension_id="saoudrizwan.claude-dev",
-        registry_keywords=("visual studio code",),
-        program_hints=(r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe",),
-        config_mode="json_merge",
-        config_rel_path=r"%APPDATA%\Code\User\globalStorage\saoudrizwan.claude-dev\settings\cline_mcp_settings.json",
-        setup_note="Cần cài VS Code và extension saoudrizwan.claude-dev. Mở panel Cline → MCP Servers để kiểm tra.",
+        group="extra",
     ),
     AIClientSpec(
         id="cherry_studio",
@@ -130,6 +251,7 @@ AI_CLIENTS: tuple[AIClientSpec, ...] = (
         config_mode="export_only",
         config_rel_path=r"%USERPROFILE%\.aec-mcp\cherry_studio_mcp_import.json",
         setup_note="Cherry Studio nhập MCP qua giao diện: Cài đặt → MCP Servers → + Thêm → Nhập từ JSON (chọn file đã xuất).",
+        group="extra",
     ),
     AIClientSpec(
         id="continue",
@@ -142,6 +264,7 @@ AI_CLIENTS: tuple[AIClientSpec, ...] = (
         config_mode="json_merge",
         config_rel_path=r"%USERPROFILE%\.continue\mcpServers\aec_mcp.json",
         setup_note="Cần cài VS Code và extension Continue.continue. Continue hỗ trợ MCP ở chế độ Agent mode.",
+        group="extra",
     ),
 )
 

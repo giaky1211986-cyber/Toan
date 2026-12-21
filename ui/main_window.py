@@ -1,4 +1,4 @@
-"""Cửa sổ chính Wizard 5 bước của AEC MCP 1-Click Installer."""
+"""Cửa sổ chính Wizard 5 bước của Cài đặt 1 Click AI MCP (v1.3.0)."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from PySide6.QtGui import QCloseEvent, QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -30,7 +31,21 @@ from PySide6.QtWidgets import (
 )
 
 from core.ai_configurator import ConfigApplyResult
-from core.catalog import AEC_GROUPS, AI_CLIENTS, APP_NAME, APP_VERSION, MCP_SERVERS, SAMPLE_PROMPTS
+from core.catalog import (
+    AEC_GROUPS,
+    AI_CLIENTS,
+    APP_NAME,
+    APP_RELEASE_DATE,
+    APP_SHORT_NAME,
+    APP_VERSION,
+    MCP_SERVERS,
+    SAMPLE_PROMPTS,
+    SUPPORT_GITHUB_URL,
+    SUPPORT_NAME,
+    SUPPORT_RELEASES_URL,
+    SUPPORT_ZALO,
+    SUPPORT_ZALO_URL,
+)
 from core.installer import InstallResult
 from core.paths import expand_win_path, get_deploy_root, get_deployed_mcp_dir
 from core.scanner import ScanReport
@@ -39,11 +54,21 @@ from ui.workers import ActivationWorker, ScanWorker, SingleInstallWorker
 
 
 STEP_TITLES = (
-    "Bản quyền & Hướng dẫn",
-    "Chuẩn bị 6 AI & Nguồn mở",
-    "Chọn ứng dụng & 6 AI",
+    "Chuẩn bị & Hỗ trợ",
+    "Cài AI & Nguồn mở",
+    "Chọn MCP & 10 AI",
     "Kích hoạt & Cài đặt",
     "Kết quả & Lệnh mẫu",
+)
+
+IMPORTANT_NOTES = (
+    "Hỗ trợ 6 AI chính theo mẫu: Claude Desktop, Antigravity, QwenPaw, Codex, Hermes, Cline "
+    "(kèm 4 AI bổ sung: Cursor, Windsurf, Cherry Studio, Continue) điều khiển phần mềm văn phòng, thiết kế và xây dựng.",
+    "Bộ công cụ này chỉ cài đặt và kết nối MCP tự động (AutoCAD, QGIS hỗ trợ VN-2000, Office Word/Excel/PowerPoint & WPS).",
+    "Thời gian cài đặt lần đầu khoảng 10 – 30 phút tùy số lượng phần mềm và tốc độ mạng khi cài qua winget / pip.",
+    "Quá trình ghi cấu hình (JSON / TOML / YAML) luôn tự động sao lưu tệp gốc vào thư mục backup trước khi hợp nhất.",
+    "Trách nhiệm bản quyền các phần mềm hãng (AutoCAD, Office, Revit, SketchUp, Civil 3D...) thuộc về người sử dụng.",
+    "Sau khi cài đặt hoàn tất, hãy đóng hẳn rồi mở lại ứng dụng AI để nhận danh sách công cụ MCP mới.",
 )
 
 
@@ -88,13 +113,15 @@ class StepperItem(QWidget):
 
 
 class MainWindow(QMainWindow):
-    """Cửa sổ chính quản lý 5 bước cài đặt MCP AEC."""
+    """Cửa sổ chính quản lý 5 bước cài đặt MCP AEC & Office."""
 
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle(f"{APP_NAME} v{APP_VERSION} — Bộ cài đặt Chuyên nghiệp (6 AI × Hãng & Nguồn mở)")
-        self.resize(1120, 740)
-        self.setMinimumSize(940, 640)
+        self.setWindowTitle(
+            f"{APP_NAME} (v{APP_VERSION}) — {SUPPORT_NAME} | {APP_SHORT_NAME}"
+        )
+        self.resize(1160, 760)
+        self.setMinimumSize(960, 660)
         self.setStyleSheet(MAIN_STYLESHEET)
 
         self.current_step = 0
@@ -152,21 +179,21 @@ class MainWindow(QMainWindow):
 
         left = QVBoxLayout()
         left.setSpacing(2)
-        title = QLabel(f"AEC MCP v{APP_VERSION} — Bộ cài đặt 1 Click (6 AI)")
+        title = QLabel(f"{APP_NAME} (v{APP_VERSION})")
         title.setObjectName("headerTitle")
         subtitle = QLabel(
-            "Bộ kết nối AI cho phần mềm AEC & Văn phòng (AutoCAD, Revit, SketchUp, Civil 3D, Office/WPS, MS Project) + Nguồn mở"
+            "Hỗ trợ Claude, Antigravity, QwenPaw, Codex, Hermes, Cline + Cursor, Windsurf, Cherry Studio, Continue"
         )
         subtitle.setObjectName("headerSubtitle")
         left.addWidget(title)
         left.addWidget(subtitle)
         layout.addLayout(left, 1)
 
-        badge = QLabel(f"BẢN MỞ • v{APP_VERSION}")
+        badge = QLabel(f"v{APP_VERSION} • {APP_RELEASE_DATE}")
         badge.setObjectName("versionBadge")
         layout.addWidget(badge)
 
-        guide_btn = QPushButton("★ Bản quyền & Hướng dẫn")
+        guide_btn = QPushButton("★ Hỗ trợ & Thông tin")
         guide_btn.setObjectName("headerActionBtn")
         guide_btn.clicked.connect(lambda: self._go_to_step(0))
         layout.addWidget(guide_btn)
@@ -201,92 +228,252 @@ class MainWindow(QMainWindow):
         self.prev_btn.clicked.connect(lambda: self._go_to_step(self.current_step - 1))
         layout.addWidget(self.prev_btn)
 
-        self.next_btn = QPushButton("Tiếp tục →")
+        self.next_btn = QPushButton("Bắt đầu →")
         self.next_btn.setObjectName("primaryBtn")
         self.next_btn.clicked.connect(self._on_next_clicked)
         layout.addWidget(self.next_btn)
         return footer
 
     def _build_step1_welcome(self) -> QWidget:
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+
         page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(24, 20, 24, 16)
-        layout.setSpacing(14)
+        outer = QHBoxLayout(page)
+        outer.setContentsMargins(22, 18, 22, 14)
+        outer.setSpacing(16)
 
-        card_intro = QFrame()
-        card_intro.setObjectName("cardFrame")
-        l_intro = QVBoxLayout(card_intro)
-        l_intro.setContentsMargins(20, 18, 20, 18)
-        l_intro.setSpacing(8)
+        left_col = QVBoxLayout()
+        left_col.setSpacing(12)
 
-        heading = QLabel("Bước 1: Giới thiệu hệ thống & Kiểm tra môi trường")
-        heading.setObjectName("pageTitle")
-        l_intro.addWidget(heading)
-
-        desc = QLabel(
-            "Ứng dụng giúp bạn quét tự động phần mềm Kiến trúc – Kỹ thuật – Xây dựng (AEC) và "
-            "6 ứng dụng AI phổ biến trên Windows, cài đặt nhanh phần mềm mã nguồn mở thay thế qua winget, "
-            "và ghi cấu hình MCP Server an toàn (có sao lưu tự động trước khi chỉnh sửa)."
+        hero = QFrame()
+        hero.setObjectName("heroCard")
+        hero_l = QVBoxLayout(hero)
+        hero_l.setContentsMargins(20, 16, 20, 16)
+        hero_l.setSpacing(6)
+        hero_title = QLabel("Cài đặt nhanh kết nối MCP")
+        hero_title.setObjectName("heroTitle")
+        hero_desc = QLabel(
+            "Thiết lập tự động kết nối giữa AI và các phần mềm văn phòng, thiết kế và xây dựng."
         )
-        desc.setWordWrap(True)
-        l_intro.addWidget(desc)
+        hero_desc.setStyleSheet("color:#334155; font-size:13px;")
+        hero_desc.setWordWrap(True)
+        hero_l.addWidget(hero_title)
+        hero_l.addWidget(hero_desc)
+        left_col.addWidget(hero)
 
-        arch = QLabel(
-            "Kiến trúc kết nối:\n"
-            "• AI Client (Claude Desktop / Cursor / Windsurf / Cline / Cherry Studio / Continue)\n"
-            "• ↔ Giao thức MCP (FastMCP qua luồng stdio)\n"
-            "• ↔ Cầu nối nội bộ (AutoCAD COM API / Office Word-Excel-PowerPoint COM API / QGIS TCP 127.0.0.1:9876)"
-        )
-        arch.setStyleSheet(
-            "background:#EFF6FF; border:1px solid #BFDBFE; border-radius:8px; padding:12px; color:#1E3A8A;"
-        )
-        arch.setWordWrap(True)
-        l_intro.addWidget(arch)
-        layout.addWidget(card_intro)
+        info_card = QFrame()
+        info_card.setObjectName("cardFrame")
+        info_l = QVBoxLayout(info_card)
+        info_l.setContentsMargins(20, 16, 20, 16)
+        info_l.setSpacing(10)
 
-        card_lic = QFrame()
-        card_lic.setObjectName("cardFrame")
-        l_lic = QVBoxLayout(card_lic)
-        l_lic.setContentsMargins(20, 16, 20, 16)
-        l_lic.setSpacing(10)
+        info_title = QLabel("Thông tin quan trọng")
+        info_title.setObjectName("sectionLabel")
+        info_l.addWidget(info_title)
 
-        lic_title = QLabel("Kiểm tra bản quyền & Thư mục triển khai")
+        for idx, text in enumerate(IMPORTANT_NOTES, start=1):
+            row = QHBoxLayout()
+            row.setSpacing(10)
+            num = QLabel(str(idx))
+            num.setObjectName("numBadge")
+            num.setFixedSize(22, 22)
+            num.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lbl = QLabel(text)
+            lbl.setWordWrap(True)
+            lbl.setStyleSheet("color:#334155; font-size:12.5px;")
+            row.addWidget(num, 0, Qt.AlignmentFlag.AlignTop)
+            row.addWidget(lbl, 1)
+            info_l.addLayout(row)
+        left_col.addWidget(info_card)
+
+        lic_card = QFrame()
+        lic_card.setObjectName("cardFrame")
+        l_lic = QVBoxLayout(lic_card)
+        l_lic.setContentsMargins(20, 14, 20, 14)
+        l_lic.setSpacing(8)
+
+        lic_title = QLabel("Kiểm tra bản quyền & Môi trường máy")
         lic_title.setObjectName("sectionLabel")
         l_lic.addWidget(lic_title)
 
         key_row = QHBoxLayout()
         self.license_input = QLineEdit()
-        self.license_input.setPlaceholderText("Để trống nếu dùng bản cộng đồng mã nguồn mở (hoặc nhập mã nội bộ)...")
+        self.license_input.setPlaceholderText("Để trống nếu dùng bản cộng đồng (hoặc nhập mã nội bộ)...")
         check_lic_btn = QPushButton("Xác thực mã")
-        check_lic_btn.setObjectName("secondaryBtn")
+        check_lic_btn.setObjectName("outlineBtn")
         check_lic_btn.clicked.connect(self._check_license_key)
         key_row.addWidget(self.license_input, 1)
         key_row.addWidget(check_lic_btn)
         l_lic.addLayout(key_row)
 
         self.license_status_label = QLabel(
-            "Trạng thái: Đang kích hoạt bản Cộng đồng Mã nguồn mở (đầy đủ chức năng cục bộ)."
+            "Trạng thái: Đang kích hoạt bản Cộng đồng (đầy đủ chức năng cục bộ)."
         )
         self.license_status_label.setObjectName("statusOk")
         l_lic.addWidget(self.license_status_label)
 
         deploy_row = QHBoxLayout()
-        deploy_label = QLabel(f"Thư mục lưu MCP & bản sao lưu: {get_deploy_root()}")
+        deploy_label = QLabel(f"Thư mục MCP & backup: {get_deploy_root()}")
         deploy_label.setObjectName("mutedText")
-        open_dir_btn = QPushButton("Mở thư mục dữ liệu")
-        open_dir_btn.setObjectName("secondaryBtn")
+        deploy_label.setWordWrap(True)
+        open_dir_btn = QPushButton("Mở thư mục")
+        open_dir_btn.setObjectName("outlineBtn")
         open_dir_btn.clicked.connect(lambda: self._open_path(get_deploy_root()))
         deploy_row.addWidget(deploy_label, 1)
         deploy_row.addWidget(open_dir_btn)
         l_lic.addLayout(deploy_row)
-        layout.addWidget(card_lic)
 
         self.step1_env_label = QLabel("Đang quét thông tin máy tính...")
         self.step1_env_label.setObjectName("mutedText")
         self.step1_env_label.setWordWrap(True)
-        layout.addWidget(self.step1_env_label)
-        layout.addStretch(1)
-        return page
+        l_lic.addWidget(self.step1_env_label)
+        left_col.addWidget(lic_card)
+        left_col.addStretch(1)
+
+        right_col = QVBoxLayout()
+        right_col.setSpacing(12)
+
+        ai_card = QFrame()
+        ai_card.setObjectName("cardFrame")
+        ai_l = QVBoxLayout(ai_card)
+        ai_l.setContentsMargins(18, 16, 18, 16)
+        ai_l.setSpacing(8)
+
+        ai_header = QHBoxLayout()
+        ai_title = QLabel("Cài AI trước")
+        ai_title.setObjectName("sectionLabel")
+        step1_rescan = QPushButton("Quét lại")
+        step1_rescan.setObjectName("outlineBtn")
+        step1_rescan.clicked.connect(self.trigger_scan)
+        ai_header.addWidget(ai_title, 1)
+        ai_header.addWidget(step1_rescan)
+        ai_l.addLayout(ai_header)
+
+        ai_sub = QLabel(
+            "Tải về, cài và đăng nhập những AI bạn định dùng. AI nào chưa có trên máy thì bước sau "
+            "vẫn có thể xuất trước file cấu hình (hoặc quay lại sau)."
+        )
+        ai_sub.setObjectName("mutedText")
+        ai_sub.setWordWrap(True)
+        ai_l.addWidget(ai_sub)
+
+        self.step1_ai_list_layout = QVBoxLayout()
+        self.step1_ai_list_layout.setSpacing(8)
+        ai_l.addLayout(self.step1_ai_list_layout)
+        right_col.addWidget(ai_card)
+
+        support_card = QFrame()
+        support_card.setObjectName("cardFrame")
+        sup_l = QVBoxLayout(support_card)
+        sup_l.setContentsMargins(18, 16, 18, 16)
+        sup_l.setSpacing(8)
+
+        sup_title = QLabel("Hỗ trợ")
+        sup_title.setObjectName("sectionLabel")
+        sup_l.addWidget(sup_title)
+
+        sep = QFrame()
+        sep.setFrameShape(QFrame.Shape.HLine)
+        sep.setStyleSheet("color:#E2E8F0;")
+        sup_l.addWidget(sep)
+
+        owner_lbl = QLabel(SUPPORT_NAME)
+        owner_lbl.setStyleSheet("color:#0F172A; font-size:16px; font-weight:700;")
+        sup_l.addWidget(owner_lbl)
+
+        zalo_lbl = QLabel(f"Zalo: {SUPPORT_ZALO}")
+        zalo_lbl.setStyleSheet("color:#334155; font-size:13px; font-weight:600;")
+        sup_l.addWidget(zalo_lbl)
+
+        ver_lbl = QLabel(f"Phiên bản {APP_VERSION} • phát hành {APP_RELEASE_DATE}")
+        ver_lbl.setObjectName("mutedText")
+        sup_l.addWidget(ver_lbl)
+
+        btn_grid = QGridLayout()
+        btn_grid.setSpacing(8)
+
+        zalo_btn = QPushButton("Mở Zalo")
+        zalo_btn.setObjectName("supportZaloBtn")
+        zalo_btn.clicked.connect(lambda: self._open_url(SUPPORT_ZALO_URL))
+
+        gh_btn = QPushButton("GitHub")
+        gh_btn.setObjectName("supportGithubBtn")
+        gh_btn.clicked.connect(lambda: self._open_url(SUPPORT_GITHUB_URL))
+
+        rel_btn = QPushButton("Tải cập nhật")
+        rel_btn.setObjectName("supportReleaseBtn")
+        rel_btn.clicked.connect(lambda: self._open_url(SUPPORT_RELEASES_URL))
+
+        copy_zalo_btn = QPushButton("Sao chép Zalo")
+        copy_zalo_btn.setObjectName("supportCopyBtn")
+        copy_zalo_btn.clicked.connect(lambda: self._copy_text(SUPPORT_ZALO, f"SĐT Zalo {SUPPORT_ZALO}"))
+
+        btn_grid.addWidget(zalo_btn, 0, 0)
+        btn_grid.addWidget(gh_btn, 0, 1)
+        btn_grid.addWidget(rel_btn, 1, 0)
+        btn_grid.addWidget(copy_zalo_btn, 1, 1)
+        sup_l.addLayout(btn_grid)
+
+        right_col.addWidget(support_card)
+        right_col.addStretch(1)
+
+        outer.addLayout(left_col, 3)
+        outer.addLayout(right_col, 2)
+
+        scroll.setWidget(page)
+        return scroll
+
+    def _populate_step1_featured_ai(self, report: ScanReport) -> None:
+        self._clear_layout(self.step1_ai_list_layout)
+        featured = [s for s in AI_CLIENTS if s.group == "featured"]
+        for spec in featured:
+            res = report.clients[spec.id]
+            row = QHBoxLayout()
+            row.setSpacing(10)
+
+            info_col = QVBoxLayout()
+            info_col.setSpacing(1)
+            name_lbl = QLabel(spec.name)
+            name_lbl.setStyleSheet("font-weight:700; color:#0F172A; font-size:13px;")
+            info_col.addWidget(name_lbl)
+
+            if res.installed:
+                st_lbl = QLabel("Đã có trên máy")
+                st_lbl.setStyleSheet("color:#0F766E; font-size:12px; font-weight:600;")
+            else:
+                st_lbl = QLabel("Chưa phát hiện trên máy")
+                st_lbl.setStyleSheet("color:#64748B; font-size:12px;")
+            info_col.addWidget(st_lbl)
+            row.addLayout(info_col, 1)
+
+            btn_col = QVBoxLayout()
+            btn_col.setSpacing(4)
+            if spec.download_url:
+                dl_btn = QPushButton(spec.download_button_label)
+                dl_btn.setObjectName("outlineBtn")
+                dl_btn.setMinimumWidth(145)
+                dl_btn.clicked.connect(lambda _=False, u=spec.download_url: self._open_url(u))
+                btn_col.addWidget(dl_btn)
+
+            if spec.pypi_package:
+                py_btn = QPushButton("Cài bằng gói Python")
+                py_btn.setObjectName("outlineBtn")
+                py_btn.setMinimumWidth(145)
+                py_btn.clicked.connect(
+                    lambda _=False, s=spec: self._start_single_install(
+                        task_id=f"pypi_{s.id}",
+                        display_name=s.name,
+                        python_package=s.pypi_package,
+                    )
+                )
+                btn_col.addWidget(py_btn)
+
+            row.addLayout(btn_col)
+            wrap = QWidget()
+            wrap.setLayout(row)
+            self.step1_ai_list_layout.addWidget(wrap)
 
     def _build_step2_prepare(self) -> QWidget:
         page = QWidget()
@@ -295,7 +482,9 @@ class MainWindow(QMainWindow):
         layout.setSpacing(10)
 
         top_bar = QHBoxLayout()
-        heading = QLabel("Bước 2: Chuẩn bị 6 AI Client và Phần mềm Mã nguồn mở thay thế")
+        heading = QLabel(
+            f"Bước 2: Chuẩn bị {len(AI_CLIENTS)} AI Client và Phần mềm Mã nguồn mở thay thế"
+        )
         heading.setObjectName("pageTitle")
         self.rescan_btn = QPushButton("Quét lại máy")
         self.rescan_btn.setObjectName("secondaryBtn")
@@ -314,7 +503,7 @@ class MainWindow(QMainWindow):
         self.tab_2a_layout.setContentsMargins(10, 10, 10, 10)
         self.tab_2a_layout.setSpacing(10)
         tab_2a_scroll.setWidget(self.tab_2a_container)
-        self.step2_tabs.addTab(tab_2a_scroll, "Tab 2A — Cài đặt 6 ứng dụng AI")
+        self.step2_tabs.addTab(tab_2a_scroll, f"Tab 2A — Cài đặt {len(AI_CLIENTS)} ứng dụng AI")
 
         tab_2b_scroll = QScrollArea()
         tab_2b_scroll.setWidgetResizable(True)
@@ -326,10 +515,10 @@ class MainWindow(QMainWindow):
         tab_2b_scroll.setWidget(self.tab_2b_container)
         self.step2_tabs.addTab(tab_2b_scroll, "Tab 2B — Cài Phần mềm Mã nguồn mở thay thế (Gợi ý theo máy)")
 
-        self.step2_tabs.setCurrentIndex(1)
+        self.step2_tabs.setCurrentIndex(0)
         layout.addWidget(self.step2_tabs, 1)
 
-        self.step2_log_label = QLabel("Nhấn nút cài đặt trên từng thẻ để cài ngầm qua winget.")
+        self.step2_log_label = QLabel("Nhấn nút cài đặt hoặc mở trang tải trên từng thẻ.")
         self.step2_log_label.setObjectName("mutedText")
         layout.addWidget(self.step2_log_label)
         return page
@@ -343,76 +532,119 @@ class MainWindow(QMainWindow):
 
     def _populate_step2_cards(self, report: ScanReport) -> None:
         self._clear_layout(self.tab_2a_layout)
-        for spec in AI_CLIENTS:
-            res = report.clients[spec.id]
-            card = QFrame()
-            card.setObjectName("cardFrame")
-            accent = "#059669" if res.installed else "#2563EB"
-            card.setStyleSheet(
-                f"QFrame#cardFrame {{ background:#FFFFFF; border:1px solid #DCE4F0; "
-                f"border-top:3px solid {accent}; border-radius:10px; }}"
-            )
-            row = QHBoxLayout(card)
-            row.setContentsMargins(16, 12, 16, 12)
-            row.setSpacing(12)
 
-            info_col = QVBoxLayout()
-            info_col.setSpacing(3)
-            name_lbl = QLabel(spec.name)
-            name_lbl.setObjectName("sectionLabel")
-            info_col.addWidget(name_lbl)
+        sections = (
+            ("6 AI chính theo mẫu (Claude, Antigravity, QwenPaw, Codex, Hermes, Cline)", "featured"),
+            ("4 AI bổ sung (Cursor, Windsurf, Cherry Studio, Continue)", "extra"),
+        )
+        for section_title, group_key in sections:
+            sec_lbl = QLabel(section_title)
+            sec_lbl.setStyleSheet("color:#0B2E70; font-size:13px; font-weight:700; padding-top:4px;")
+            self.tab_2a_layout.addWidget(sec_lbl)
 
-            if res.installed:
-                ver_txt = f" ({res.version})" if res.version else ""
-                status_text = f"[ĐÃ CÀI ĐẶT{ver_txt}] {spec.short_desc}"
-                status_color = "#065F46"
-            elif spec.vscode_extension_id and res.vscode_installed:
-                status_text = f"[ĐÃ CÓ VS CODE — CHƯA CÀI EXTENSION] {spec.short_desc}"
-                status_color = "#B45309"
-            else:
-                status_text = f"[CHƯA CÀI] {spec.short_desc}"
-                status_color = "#475569"
-
-            desc_lbl = QLabel(status_text)
-            desc_lbl.setStyleSheet(f"color:{status_color}; font-size:12px;")
-            desc_lbl.setWordWrap(True)
-            info_col.addWidget(desc_lbl)
-
-            cfg_lbl = QLabel(f"Cấu hình MCP: {res.resolved_config_path}")
-            cfg_lbl.setObjectName("mutedText")
-            cfg_lbl.setWordWrap(True)
-            info_col.addWidget(cfg_lbl)
-            row.addLayout(info_col, 1)
-
-            if res.installed:
-                btn = QPushButton(f"{spec.name.split()[0]} (Đã có)")
-                btn.setObjectName("installedBtn")
-                btn.setEnabled(False)
-            elif spec.vscode_extension_id:
-                btn = QPushButton("Cài Extension" if res.vscode_installed else "Cài VS Code + Ext")
-                btn.setObjectName("primaryBtn")
-                btn.clicked.connect(
-                    lambda _=False, s=spec, has_vs=res.vscode_installed: self._start_single_install(
-                        task_id=f"client_{s.id}",
-                        display_name=s.name,
-                        winget_id=s.winget_id,
-                        vscode_extension_id=s.vscode_extension_id,
-                        install_vscode_first=not has_vs,
-                    )
+            for spec in (s for s in AI_CLIENTS if s.group == group_key):
+                res = report.clients[spec.id]
+                card = QFrame()
+                card.setObjectName("cardFrame")
+                accent = "#059669" if res.installed else "#2563EB"
+                card.setStyleSheet(
+                    f"QFrame#cardFrame {{ background:#FFFFFF; border:1px solid #DCE4F0; "
+                    f"border-top:3px solid {accent}; border-radius:10px; }}"
                 )
-            else:
-                btn = QPushButton(f"Cài {spec.name.split()[0]}")
-                btn.setObjectName("primaryBtn")
-                btn.clicked.connect(
-                    lambda _=False, s=spec: self._start_single_install(
-                        task_id=f"client_{s.id}",
-                        display_name=s.name,
-                        winget_id=s.winget_id,
+                row = QHBoxLayout(card)
+                row.setContentsMargins(16, 12, 16, 12)
+                row.setSpacing(12)
+
+                info_col = QVBoxLayout()
+                info_col.setSpacing(3)
+                name_lbl = QLabel(spec.name)
+                name_lbl.setObjectName("sectionLabel")
+                info_col.addWidget(name_lbl)
+
+                if res.installed:
+                    ver_txt = f" ({res.version})" if res.version else ""
+                    status_text = f"[ĐÃ CÓ TRÊN MÁY{ver_txt}] {spec.short_desc}"
+                    status_color = "#065F46"
+                elif spec.vscode_extension_id and res.vscode_installed:
+                    status_text = f"[ĐÃ CÓ VS CODE — CHƯA CÀI EXTENSION] {spec.short_desc}"
+                    status_color = "#B45309"
+                else:
+                    status_text = f"[CHƯA CÀI] {spec.short_desc}"
+                    status_color = "#475569"
+
+                desc_lbl = QLabel(status_text)
+                desc_lbl.setStyleSheet(f"color:{status_color}; font-size:12px;")
+                desc_lbl.setWordWrap(True)
+                info_col.addWidget(desc_lbl)
+
+                mode_tag = {
+                    "json_merge": "JSON",
+                    "toml_merge": "TOML",
+                    "yaml_merge": "YAML",
+                    "export_only": "Xuất JSON nhập tay",
+                }.get(spec.config_mode, spec.config_mode)
+                cfg_lbl = QLabel(f"Cấu hình MCP ({mode_tag}): {res.resolved_config_path}")
+                cfg_lbl.setObjectName("mutedText")
+                cfg_lbl.setWordWrap(True)
+                info_col.addWidget(cfg_lbl)
+                row.addLayout(info_col, 1)
+
+                btn_col = QVBoxLayout()
+                btn_col.setSpacing(6)
+                if spec.download_url:
+                    dl_btn = QPushButton(spec.download_button_label)
+                    dl_btn.setObjectName("outlineBtn")
+                    dl_btn.setMinimumWidth(165)
+                    dl_btn.clicked.connect(lambda _=False, u=spec.download_url: self._open_url(u))
+                    btn_col.addWidget(dl_btn)
+
+                if spec.pypi_package:
+                    py_btn = QPushButton("Cài bằng gói Python")
+                    py_btn.setObjectName("installedBtn" if res.installed else "primaryBtn")
+                    py_btn.setMinimumWidth(165)
+                    py_btn.clicked.connect(
+                        lambda _=False, s=spec: self._start_single_install(
+                            task_id=f"pypi_{s.id}",
+                            display_name=s.name,
+                            python_package=s.pypi_package,
+                        )
                     )
-                )
-            btn.setMinimumWidth(160)
-            row.addWidget(btn)
-            self.tab_2a_layout.addWidget(card)
+                    btn_col.addWidget(py_btn)
+                elif res.installed:
+                    btn = QPushButton(f"{spec.name.split()[0]} (Đã có)")
+                    btn.setObjectName("installedBtn")
+                    btn.setEnabled(False)
+                    btn.setMinimumWidth(165)
+                    btn_col.addWidget(btn)
+                elif spec.vscode_extension_id:
+                    btn = QPushButton("Cài Extension" if res.vscode_installed else "Cài VS Code + Ext")
+                    btn.setObjectName("primaryBtn")
+                    btn.setMinimumWidth(165)
+                    btn.clicked.connect(
+                        lambda _=False, s=spec, has_vs=res.vscode_installed: self._start_single_install(
+                            task_id=f"client_{s.id}",
+                            display_name=s.name,
+                            winget_id=s.winget_id,
+                            vscode_extension_id=s.vscode_extension_id,
+                            install_vscode_first=not has_vs,
+                        )
+                    )
+                    btn_col.addWidget(btn)
+                elif spec.winget_id:
+                    btn = QPushButton(f"Cài {spec.name.split()[0]}")
+                    btn.setObjectName("primaryBtn")
+                    btn.setMinimumWidth(165)
+                    btn.clicked.connect(
+                        lambda _=False, s=spec: self._start_single_install(
+                            task_id=f"client_{s.id}",
+                            display_name=s.name,
+                            winget_id=s.winget_id,
+                        )
+                    )
+                    btn_col.addWidget(btn)
+
+                row.addLayout(btn_col)
+                self.tab_2a_layout.addWidget(card)
         self.tab_2a_layout.addStretch(1)
 
         self._clear_layout(self.tab_2b_layout)
@@ -491,7 +723,7 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(24, 18, 24, 14)
         layout.setSpacing(12)
 
-        heading = QLabel("Bước 3: Chọn MCP Server và AI Client muốn kết nối")
+        heading = QLabel(f"Bước 3: Chọn MCP Server và AI Client muốn kết nối ({len(AI_CLIENTS)} AI)")
         heading.setObjectName("pageTitle")
         layout.addWidget(heading)
 
@@ -525,6 +757,7 @@ class MainWindow(QMainWindow):
         self.install_deps_cb.setStyleSheet("font-weight:600; color:#1D4ED8;")
         left_layout.addWidget(self.install_deps_cb)
         left_layout.addStretch(1)
+
         left_scroll = QScrollArea()
         left_scroll.setWidgetResizable(True)
         left_scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -535,24 +768,41 @@ class MainWindow(QMainWindow):
         right_card.setObjectName("cardFrame")
         right_layout = QVBoxLayout(right_card)
         right_layout.setContentsMargins(18, 16, 18, 16)
-        right_layout.setSpacing(8)
+        right_layout.setSpacing(6)
 
-        right_title = QLabel("2. Ứng dụng AI Client sẽ ghi cấu hình JSON")
+        right_title = QLabel("2. Ứng dụng AI Client sẽ cập nhật cấu hình")
         right_title.setObjectName("sectionLabel")
         right_layout.addWidget(right_title)
 
-        for spec in AI_CLIENTS:
-            cb = QCheckBox(spec.name)
-            cb.setStyleSheet("font-weight:600; color:#0F172A;")
-            right_layout.addWidget(cb)
-            note = QLabel(f"   → {spec.config_rel_path}")
-            note.setObjectName("mutedText")
-            note.setWordWrap(True)
-            right_layout.addWidget(note)
-            self.client_checkboxes[spec.id] = cb
+        for label_txt, group_key in (
+            ("— 6 AI chính theo mẫu —", "featured"),
+            ("— 4 AI bổ sung —", "extra"),
+        ):
+            grp_lbl = QLabel(label_txt)
+            grp_lbl.setStyleSheet("color:#1D4ED8; font-weight:700; font-size:12px; padding-top:4px;")
+            right_layout.addWidget(grp_lbl)
+            for spec in (s for s in AI_CLIENTS if s.group == group_key):
+                cb = QCheckBox(spec.name)
+                cb.setStyleSheet("font-weight:600; color:#0F172A;")
+                right_layout.addWidget(cb)
+                mode_label = {
+                    "json_merge": "JSON",
+                    "toml_merge": "TOML",
+                    "yaml_merge": "YAML",
+                    "export_only": "Export JSON",
+                }.get(spec.config_mode, spec.config_mode)
+                note = QLabel(f"   → [{mode_label}] {spec.config_rel_path}")
+                note.setObjectName("mutedText")
+                note.setWordWrap(True)
+                right_layout.addWidget(note)
+                self.client_checkboxes[spec.id] = cb
 
         right_layout.addStretch(1)
-        cols.addWidget(right_card, 1)
+        right_scroll = QScrollArea()
+        right_scroll.setWidgetResizable(True)
+        right_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        right_scroll.setWidget(right_card)
+        cols.addWidget(right_scroll, 1)
 
         layout.addLayout(cols, 1)
         return page
@@ -622,17 +872,17 @@ class MainWindow(QMainWindow):
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
-        self.result_table.setMaximumHeight(190)
+        self.result_table.setMaximumHeight(200)
         layout.addWidget(self.result_table)
 
         util_row = QHBoxLayout()
-        open_mcp_btn = QPushButton("Mở thư mục MCP đã triển khai")
+        open_mcp_btn = QPushButton("Mở thư mục MCP")
         open_mcp_btn.setObjectName("secondaryBtn")
         open_mcp_btn.clicked.connect(lambda: self._open_path(get_deployed_mcp_dir()))
 
-        open_cherry_btn = QPushButton("Mở file Import Cherry Studio")
-        open_cherry_btn.setObjectName("secondaryBtn")
-        open_cherry_btn.clicked.connect(
+        open_export_btn = QPushButton("Mở file Import (QwenPaw / Cherry)")
+        open_export_btn.setObjectName("secondaryBtn")
+        open_export_btn.clicked.connect(
             lambda: self._open_path(expand_win_path(r"%USERPROFILE%\.aec-mcp"))
         )
 
@@ -640,9 +890,14 @@ class MainWindow(QMainWindow):
         copy_qgis_btn.setObjectName("secondaryBtn")
         copy_qgis_btn.clicked.connect(self._copy_qgis_bridge_path)
 
+        support_btn = QPushButton(f"Zalo hỗ trợ: {SUPPORT_ZALO}")
+        support_btn.setObjectName("supportZaloBtn")
+        support_btn.clicked.connect(lambda: self._open_url(SUPPORT_ZALO_URL))
+
         util_row.addWidget(open_mcp_btn)
-        util_row.addWidget(open_cherry_btn)
+        util_row.addWidget(open_export_btn)
         util_row.addWidget(copy_qgis_btn)
+        util_row.addWidget(support_btn)
         util_row.addStretch(1)
         layout.addLayout(util_row)
 
@@ -702,7 +957,9 @@ class MainWindow(QMainWindow):
                 item.set_state("pending")
 
         self.prev_btn.setEnabled(step_idx > 0)
-        if step_idx == len(STEP_TITLES) - 1:
+        if step_idx == 0:
+            self.next_btn.setText("Bắt đầu →")
+        elif step_idx == len(STEP_TITLES) - 1:
             self.next_btn.setText("Hoàn tất")
         else:
             self.next_btn.setText("Tiếp tục →")
@@ -717,7 +974,7 @@ class MainWindow(QMainWindow):
         key = self.license_input.text().strip()
         if not key:
             self.license_status_label.setText(
-                "Trạng thái: Bản Cộng đồng Mã nguồn mở — không yêu cầu khóa bản quyền."
+                "Trạng thái: Bản Cộng đồng — không yêu cầu khóa bản quyền."
             )
             self.license_status_label.setObjectName("statusOk")
         elif key.upper().startswith("AEC-") and len(key) >= 10:
@@ -738,7 +995,7 @@ class MainWindow(QMainWindow):
             return
         self.rescan_btn.setEnabled(False)
         self.rescan_btn.setText("Đang quét...")
-        self.footer_info.setText("Đang quét Windows Registry và Program Files...")
+        self.footer_info.setText("Đang quét Windows Registry, Program Files và CLI...")
         self.scan_worker = ScanWorker()
         self.scan_worker.finished_scan.connect(self._on_scan_finished)
         self.scan_worker.start()
@@ -763,6 +1020,7 @@ class MainWindow(QMainWindow):
             f"Đã quét xong: {installed_clients}/{len(AI_CLIENTS)} AI Client, {found_aec}/{len(AEC_GROUPS)} nhóm phần mềm hãng."
         )
 
+        self._populate_step1_featured_ai(report)
         self._populate_step2_cards(report)
 
         for client_id, cb in self.client_checkboxes.items():
@@ -778,6 +1036,7 @@ class MainWindow(QMainWindow):
         winget_id: str | None = None,
         vscode_extension_id: str | None = None,
         install_vscode_first: bool = False,
+        python_package: str | None = None,
     ) -> None:
         if self.install_worker and self.install_worker.isRunning():
             QMessageBox.information(
@@ -787,13 +1046,14 @@ class MainWindow(QMainWindow):
             )
             return
         self.step2_log_label.setText(f"Đang cài đặt {display_name}...")
-        self.footer_info.setText(f"Đang cài ngầm {display_name} qua winget...")
+        self.footer_info.setText(f"Đang cài ngầm {display_name}...")
         self.install_worker = SingleInstallWorker(
             task_id=task_id,
             display_name=display_name,
             winget_id=winget_id,
             vscode_extension_id=vscode_extension_id,
             install_vscode_first=install_vscode_first,
+            python_package=python_package,
         )
         self.install_worker.log_signal.connect(self._on_single_install_log)
         self.install_worker.finished_install.connect(self._on_single_install_done)
@@ -865,7 +1125,8 @@ class MainWindow(QMainWindow):
                     self,
                     "Kích hoạt thành công",
                     f"Đã hoàn tất cấu hình cho {ok_count}/{len(results)} AI Client.\n"
-                    "Chuyển sang Bước 5 để xem đường dẫn và sao chép Prompt mẫu!",
+                    "Hãy đóng hẳn rồi mở lại AI để nhận công cụ MCP mới!\n"
+                    "Chuyển sang Bước 5 để xem đường dẫn và sao chép Prompt mẫu.",
                 )
                 self._go_to_step(4)
         else:
@@ -877,6 +1138,10 @@ class MainWindow(QMainWindow):
             status_text = "Thành công" if res.success else "Thất bại"
             if res.success and res.mode == "export_only":
                 status_text = "Đã xuất JSON"
+            elif res.success and res.mode == "toml_merge":
+                status_text = "Đã ghi TOML"
+            elif res.success and res.mode == "yaml_merge":
+                status_text = "Đã ghi YAML"
             self.result_table.setItem(row_idx, 0, QTableWidgetItem(res.client_name))
             self.result_table.setItem(row_idx, 1, QTableWidgetItem(status_text))
             self.result_table.setItem(
@@ -890,6 +1155,10 @@ class MainWindow(QMainWindow):
     def _copy_qgis_bridge_path(self) -> None:
         path = get_deployed_mcp_dir() / "qgis_bridge_plugin.py"
         self._copy_text(str(path), "Đường dẫn qgis_bridge_plugin.py")
+
+    def _open_url(self, url: str) -> None:
+        QDesktopServices.openUrl(QUrl(url))
+        self.footer_info.setText(f"Đang mở: {url}")
 
     def _open_path(self, path: Path) -> None:
         path.mkdir(parents=True, exist_ok=True)
