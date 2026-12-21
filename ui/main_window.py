@@ -155,7 +155,7 @@ class MainWindow(QMainWindow):
         title = QLabel(f"AEC MCP v{APP_VERSION} — Bộ cài đặt 1 Click (6 AI)")
         title.setObjectName("headerTitle")
         subtitle = QLabel(
-            "Bộ kết nối AI cho phần mềm AEC (AutoCAD, Revit, SketchUp, Civil 3D, MS Project) + Mã nguồn mở"
+            "Bộ kết nối AI cho phần mềm AEC & Văn phòng (AutoCAD, Revit, SketchUp, Civil 3D, Office/WPS, MS Project) + Nguồn mở"
         )
         subtitle.setObjectName("headerSubtitle")
         left.addWidget(title)
@@ -235,7 +235,7 @@ class MainWindow(QMainWindow):
             "Kiến trúc kết nối:\n"
             "• AI Client (Claude Desktop / Cursor / Windsurf / Cline / Cherry Studio / Continue)\n"
             "• ↔ Giao thức MCP (FastMCP qua luồng stdio)\n"
-            "• ↔ Cầu nối nội bộ (AutoCAD COM API / QGIS Local TCP Socket 127.0.0.1:9876)"
+            "• ↔ Cầu nối nội bộ (AutoCAD COM API / Office Word-Excel-PowerPoint COM API / QGIS TCP 127.0.0.1:9876)"
         )
         arch.setStyleSheet(
             "background:#EFF6FF; border:1px solid #BFDBFE; border-radius:8px; padding:12px; color:#1E3A8A;"
@@ -525,7 +525,11 @@ class MainWindow(QMainWindow):
         self.install_deps_cb.setStyleSheet("font-weight:600; color:#1D4ED8;")
         left_layout.addWidget(self.install_deps_cb)
         left_layout.addStretch(1)
-        cols.addWidget(left_card, 1)
+        left_scroll = QScrollArea()
+        left_scroll.setWidgetResizable(True)
+        left_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        left_scroll.setWidget(left_card)
+        cols.addWidget(left_scroll, 1)
 
         right_card = QFrame()
         right_card.setObjectName("cardFrame")
@@ -747,7 +751,7 @@ class MainWindow(QMainWindow):
         installed_clients = sum(1 for r in report.clients.values() if r.installed)
         found_aec = sum(1 for g in report.groups.values() if g.has_proprietary)
         summary_lines = [
-            f"Kết quả quét máy: Phát hiện {installed_clients}/6 AI Client và {found_aec}/5 nhóm phần mềm hãng.",
+            f"Kết quả quét máy: Phát hiện {installed_clients}/{len(AI_CLIENTS)} AI Client và {found_aec}/{len(AEC_GROUPS)} nhóm phần mềm hãng.",
             f"Python: {report.python_path or 'Chưa tìm thấy'}  |  "
             f"winget: {'Sẵn sàng' if report.winget_available else 'Chưa có'}  |  "
             f"uv: {'Sẵn sàng' if report.uv_available else 'Chưa có'}",
@@ -756,7 +760,7 @@ class MainWindow(QMainWindow):
             summary_lines.extend(f"⚠ {w}" for w in report.warnings)
         self.step1_env_label.setText("\n".join(summary_lines))
         self.footer_info.setText(
-            f"Đã quét xong: {installed_clients}/6 AI Client, {found_aec}/5 nhóm phần mềm hãng."
+            f"Đã quét xong: {installed_clients}/{len(AI_CLIENTS)} AI Client, {found_aec}/{len(AEC_GROUPS)} nhóm phần mềm hãng."
         )
 
         self._populate_step2_cards(report)

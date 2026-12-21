@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 
 APP_NAME = "AEC MCP 1-Click Installer"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 
 
 @dataclass(frozen=True)
@@ -231,6 +231,32 @@ AEC_GROUPS: tuple[AECGroupSpec, ...] = (
         oss_description="Quản lý tiến độ Gantt, PERT, phân bổ nhân lực và xuất/nhập định dạng tương thích MS Project miễn phí.",
         extra_note="Giải pháp thay thế khác trên winget: ProjectLibre.ProjectLibre.",
     ),
+    AECGroupSpec(
+        id="office_suite",
+        title="Văn phòng (Office)",
+        accent_color="#EA580C",
+        proprietary_label="Microsoft Office (Word / Excel / PowerPoint) / WPS Office",
+        proprietary_keywords=(
+            "microsoft 365",
+            "microsoft office",
+            "microsoft word",
+            "microsoft excel",
+            "microsoft powerpoint",
+            "wps office",
+        ),
+        proprietary_folder_patterns=(
+            r"Microsoft Office\root\Office*\WINWORD.EXE",
+            r"Microsoft Office\root\Office*\EXCEL.EXE",
+            r"Microsoft Office\root\Office*\POWERPNT.EXE",
+        ),
+        oss_name="LibreOffice",
+        oss_button_label="Cài LibreOffice",
+        oss_winget_id="TheDocumentFoundation.LibreOffice",
+        oss_keywords=("libreoffice",),
+        oss_folder_patterns=(r"LibreOffice*",),
+        oss_description="Bộ ứng dụng văn phòng mã nguồn mở (Writer, Calc, Impress) tương thích DOCX, XLSX, PPTX miễn phí.",
+        extra_note="Để AI đọc/ghi trực tiếp Word, Excel, PowerPoint đang mở (hoặc WPS khi bật COM), hãy chọn Office MCP ở Bước 3.",
+    ),
 )
 
 
@@ -255,6 +281,16 @@ MCP_SERVERS: tuple[MCPServerSpec, ...] = (
         requires_pywin32=False,
         linked_group_id="infra_gis",
         setup_note="Chạy file qgis_bridge_plugin.py trong QGIS Python Console để mở cổng 127.0.0.1:9876.",
+    ),
+    MCPServerSpec(
+        id="office",
+        config_key="aec-office",
+        name="Office MCP Server (Word / Excel / PowerPoint)",
+        description="Kiểm tra file đang mở, đọc/chèn/tìm-thay Word, đọc/ghi bảng và công thức Excel, thêm slide PowerPoint (hỗ trợ WPS khi bật COM).",
+        entry_script="office_mcp.py",
+        requires_pywin32=True,
+        linked_group_id="office_suite",
+        setup_note="Yêu cầu mở sẵn Word, Excel hoặc PowerPoint (cùng tệp đang làm việc) trước khi gọi công cụ từ AI.",
     ),
 )
 
@@ -284,5 +320,25 @@ SAMPLE_PROMPTS: tuple[SamplePrompt, ...] = (
         title="Thống kê Layer & Phạm vi bản đồ trong QGIS",
         target_mcp="QGIS MCP",
         prompt_text="Dùng công cụ list_layers của QGIS MCP để liệt kê các lớp bản đồ đang có trong dự án, sau đó gọi get_layer_extent cho lớp đầu tiên để báo cáo phạm vi tọa độ xmin/ymin/xmax/ymax.",
+    ),
+    SamplePrompt(
+        title="Kiểm tra ứng dụng Office đang mở",
+        target_mcp="Office MCP",
+        prompt_text="Hãy gọi công cụ get_office_status của Office MCP để cho biết Word, Excel, PowerPoint nào đang mở và tên tệp đang kích hoạt.",
+    ),
+    SamplePrompt(
+        title="Đọc và tóm tắt tài liệu Word đang mở",
+        target_mcp="Office MCP",
+        prompt_text="Dùng công cụ word_read_text của Office MCP để đọc nội dung tài liệu Word đang mở, sau đó tóm tắt các ý chính và số liệu quan trọng dạng gạch đầu dòng.",
+    ),
+    SamplePrompt(
+        title="Ghi bảng khối lượng & công thức vào Excel",
+        target_mcp="Office MCP",
+        prompt_text="Dùng công cụ excel_write_range của Office MCP để ghi từ ô A1 bảng 3 cột (Hạng mục, Khối lượng, Thành tiền) gồm 2 dòng mẫu và dòng Tổng cộng dùng hàm =SUM(C2:C3).",
+    ),
+    SamplePrompt(
+        title="Thêm slide tổng kết vào PowerPoint",
+        target_mcp="Office MCP",
+        prompt_text="Hãy gọi công cụ ppt_add_slide của Office MCP để thêm một slide mới có tiêu đề 'Tổng hợp tiến độ & chi phí' và 3 gạch đầu dòng ngắn gọn vào bài thuyết trình đang mở.",
     ),
 )
